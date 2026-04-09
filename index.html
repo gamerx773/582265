@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>MATRIX v17.6: ARCHITECT</title>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;900&family=Roboto+Mono&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.5.1/dist/confetti.browser.min.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+
+    <style>
+        :root {
+            --neon: #00f2ff; --pink: #ff007a; --gold: #f1c40f; 
+            --bg: #050505; --panel: rgba(20, 20, 20, 0.8); --red: #ff4d4d;
+        }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            margin: 0; background: var(--bg); color: white;
+            font-family: 'Roboto Mono', monospace; overflow-x: hidden;
+        }
+
+        /* --- ROYAL BANNER --- */
+        #royal-banner {
+            width: 100%; height: 45px; background: var(--gold); color: black;
+            display: flex; align-items: center; justify-content: center;
+            font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 1.1rem;
+            position: fixed; top: 0; z-index: 1000; box-shadow: 0 0 20px var(--gold);
+        }
+
+        .screen { display: none; padding: 65px 20px 100px 20px; min-height: 100vh; }
+        .screen.active { display: block; animation: fadeIn 0.3s ease; }
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        .panel {
+            background: var(--panel); border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 15px; padding: 20px; margin-bottom: 20px;
+            backdrop-filter: blur(10px); text-align: center;
+        }
+
+        /* --- STATS --- */
+        .stat-val { font-family: 'Orbitron'; font-size: 2.2rem; color: var(--gold); text-shadow: 0 0 10px rgba(241, 196, 15, 0.5); }
+        
+        /* --- GRADE PILLS --- */
+        .grade-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 20px; }
+        .grade-pill {
+            padding: 18px 5px; background: #111; border: 1px solid #333;
+            color: #666; border-radius: 10px; font-weight: 900; cursor: pointer;
+            transition: 0.2s; font-size: 0.9rem;
+        }
+        .grade-pill.active { border-color: var(--neon); color: var(--neon); box-shadow: 0 0 15px var(--neon); transform: scale(1.03); }
+
+        /* --- MATH INTERFACE --- */
+        #q-text { font-size: 2.8rem; margin-bottom: 30px; font-family: 'Orbitron'; letter-spacing: -2px; }
+        .math-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        .math-btn {
+            background: rgba(255,255,255,0.05); border: 1px solid #444; color: white;
+            padding: 25px 10px; font-size: 1.8rem; border-radius: 12px; cursor: pointer;
+            font-family: 'Orbitron'; transition: 0.1s;
+        }
+        .math-btn:active { transform: scale(0.95); background: var(--neon); color: black; }
+
+        /* --- GOD BAR --- */
+        #god-bar {
+            position: fixed; bottom: 0; left: 0; width: 100%;
+            background: rgba(0,0,0,0.9); border-top: 2px solid var(--neon);
+            padding: 12px; display: flex; gap: 10px; z-index: 2000;
+        }
+        #god-input {
+            flex: 1; background: transparent; border: 1px solid #333;
+            color: var(--neon); padding: 10px; font-family: 'Roboto Mono'; outline: none;
+        }
+
+        /* --- BACKPACK ITEMS --- */
+        .bp-item {
+            background: rgba(255,255,255,0.03); border: 1px solid #333;
+            border-radius: 10px; padding: 15px; text-align: center;
+        }
+        .bp-icon { font-size: 2.5rem; margin-bottom: 10px; }
+    </style>
+</head>
+<body>
+
+    <div id="royal-banner">SYSTEM ONLINE</div>
+
+    <div id="screen-core" class="screen active">
+        <div class="panel">
+            <div id="stat-gems" class="stat-val">0 💎</div>
+            <div id="rb-preview" style="font-size: 0.7rem; color: #888; margin-top: 5px;">REBIRTH AT 500K</div>
+        </div>
+
+        <div class="grade-grid">
+            <div id="g1" class="grade-pill active" onclick="App.setGrade(50, 'g1')">GRADES 2-3</div>
+            <div id="g2" class="grade-pill" onclick="App.setGrade(100, 'g2')">GRADES 4-5</div>
+            <div id="g3" class="grade-pill" onclick="App.setGrade(250, 'g3')">GRADES 6-8</div>
+            <div id="g4" class="grade-pill" onclick="App.setGrade(500, 'g4')">GRADES 9-12</div>
+            <div id="g5" class="grade-pill" style="grid-column: span 2; border-color: var(--pink);" onclick="App.setGrade(1000, 'g5')">ADULT MODE</div>
+        </div>
+
+        <div class="panel">
+            <div id="q-text">...</div>
+            <div id="opt-grid" class="math-grid"></div>
+        </div>
+        
+        <div id="injected-features"></div> </div>
+
+    <div id="screen-backpack" class="screen">
+        <div class="panel" style="border-color: var(--neon);">
+            <h2 style="font-family: 'Orbitron'; margin:0;">BACKPACK</h2>
+            <div id="bp-worth" style="color: var(--gold); font-size: 0.8rem;">TOTAL WORTH: $0</div>
+        </div>
+        <div id="bp-list" style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;"></div>
+        <button class="grade-pill active" style="width:100%; margin-top:20px; background:var(--red); color:white;" onclick="Router.go('core')">EXIT</button>
+    </div>
+
+    <div id="god-bar">
+        <input id="god-input" placeholder="ARCHITECT COMMAND..." onkeydown="if(event.key==='Enter') App.godCommand()">
+    </div>
+
+    <script>
+        // --- 1. FIREBASE CONFIG ---
+        const firebaseConfig = {
+            databaseURL: "https://nexus-firebase-900d4-default-rtdb.firebaseio.com",
+            projectId: "nexus-firebase-900d4",
+        };
+        firebase.initializeApp(firebaseConfig);
+        const DB = firebase.database();
+
+        // --- 2. THE MASTER LISTENER (AUTO-UPDATE POWER) ---
+        DB.ref('system/patch').on('value', s => {
+            const patch = s.val();
+            if (patch && patch.id !== window.lastPatchId) {
+                window.lastPatchId = patch.id;
+                try { eval(patch.code); } catch(e) { console.error("Injection Error:", e); }
+            }
+        });
+
+        DB.ref('system/forceUpdate').on('value', s => {
+            if (s.val() && Date.now() - s.val() < 10000) location.reload();
+        });
+
+        // --- 3. v17.6 CORE ENGINE ---
+        const App = {
+            u: "PLAYER_" + Math.floor(Math.random()*9999),
+            gems: 0,
+            grade: 50,
+            mult: 1,
+
+            init() {
+                this.u = prompt("USER ID:")?.toUpperCase() || this.u;
+                this.sync();
+                this.nextQ();
+            },
+
+            sync() {
+                DB.ref('users/' + this.u + '/gems').on('value', s => {
+                    this.gems = s.val() || 0;
+                    document.getElementById('stat-gems').innerText = this.gems.toLocaleString() + " 💎";
+                });
+                
+                DB.ref('system/broadcast').on('value', s => {
+                    const d = s.val();
+                    if(d) {
+                        const b = document.getElementById('royal-banner');
+                        b.innerText = `[${d.sender}]: ${d.text}`;
+                        setTimeout(() => b.innerText = "SYSTEM ONLINE", 7000);
+                    }
+                });
+            },
+
+            setGrade(val, id) {
+                this.grade = val;
+                document.querySelectorAll('.grade-pill').forEach(p => p.classList.remove('active'));
+                document.getElementById(id).classList.add('active');
+                this.nextQ();
+            },
+
+            nextQ() {
+                let a, b, ans, op = "+";
+                const g = this.grade;
+
+                if(g <= 50) { a = Math.floor(Math.random()*30); b = Math.floor(Math.random()*20); ans = a+b; }
+                else if(g <= 100) { a = Math.floor(Math.random()*12); b = Math.floor(Math.random()*12); ans = a*b; op = "×"; }
+                else if(g <= 250) { a = Math.floor(Math.random()*50); b = Math.floor(Math.random()*50); ans = a+b; op = "+"; }
+                else { a = Math.floor(Math.random()*15); ans = a*a; op = "²"; document.getElementById('q-text').innerText = `${a}²`; this.drawOpts(ans); return; }
+
+                document.getElementById('q-text').innerText = `${a} ${op} ${b}`;
+                this.drawOpts(ans);
+            },
+
+            drawOpts(ans) {
+                const grid = document.getElementById('opt-grid');
+                grid.innerHTML = '';
+                const options = [ans, ans+1, ans-1, ans+10].sort(()=>Math.random()-.5);
+                options.forEach(o => {
+                    const btn = document.createElement('button');
+                    btn.className = 'math-btn';
+                    btn.innerText = o;
+                    btn.onclick = () => {
+                        if(o === ans) {
+                            DB.ref('users/'+this.u+'/gems').transaction(g => (g||0) + (this.grade * this.mult));
+                            confetti({particleCount: 25, spread: 60, origin: {y: 0.8}});
+                        }
+                        this.nextQ();
+                    };
+                    grid.appendChild(btn);
+                });
+            },
+
+            godCommand() {
+                const cmd = document.getElementById('god-input').value.toLowerCase();
+                if(cmd === 'bag') Router.go('backpack');
+                if(cmd === 'core') Router.go('core');
+                if(cmd === 'rebirth') {
+                    if(this.gems >= 500000) {
+                        DB.ref('users/'+this.u+'/gems').set(0);
+                        this.mult += 1;
+                        alert("REBIRTH COMPLETE! MULTIPLIER: " + this.mult + "x");
+                    } else { alert("NEED 500,000 GEMS!"); }
+                }
+                document.getElementById('god-input').value = '';
+            }
+        };
+
+        const Router = {
+            go(s) {
+                document.querySelectorAll('.screen').forEach(scr => scr.classList.remove('active'));
+                document.getElementById('screen-'+s).classList.add('active');
+            }
+        };
+
+        App.init();
+    </script>
+</body>
+</html>
